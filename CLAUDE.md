@@ -17,13 +17,13 @@ The owner isn't a developer. Explain in plain words, do the technical steps for 
 - Local AI: `src/ai/localAi.ts` finds Ollama or an OpenAI-compatible server. When served by `npm run local`, it goes through the `/local-ai/ollama` and `/local-ai/lmstudio` proxies in `vite.config.ts`. `src/ai/prompts.ts` builds compact prompts (about 8k context). The comparison prompt contains only shared items, and the system prompt forbids speculation about sensitive topics.
 - `InCommon.html` in the repo root is a prebuilt single-file copy that works by double-click (no AI). Rebuild it with `npm run build:standalone` after UI changes. `index.html` is the source entry and shows a "open InCommon.html" message when opened directly.
 
-- **English words finder** (`words.html`, `src/words/*`): a second, separate page that pulls only the owner's English lookups ("X meaning", "X перевод", dictionary pages) out of a Takeout zip and saves the ticked ones as `english-words.csv`. `src/words/extract.ts` holds the rules; unclear searches go to a "not sure" pile that a person, or the local AI (`aiSort.ts`), sorts. `EnglishWords.html` in the repo root is the prebuilt double-click copy (no AI): rebuild it with `npm run build:words`. `english-words.bat` runs it with the local AI. The owner doesn't want to give Claude their history, but Claude may read the saved CSV.
+- **English words finder** (`words.html`, `src/words/*`): a second, separate page that pulls only the owner's English lookups ("X meaning", "X перевод", dictionary pages) out of a Takeout zip and saves the ticked ones as `english-words.csv`. `src/words/extract.ts` holds the rules; unclear searches go to a "not sure" pile that a person, or the local AI (`aiSort.ts`), sorts. It also reads ChatGPT exports (`conversations*.json`, rules in `src/words/chat.ts`): only the owner's own messages, only the sentence that asks about English, and texts sent for correction go to their own unticked pile. `EnglishWords.html` in the repo root is the prebuilt double-click copy (no AI): rebuild it with `npm run build:words`. `english-words.bat` runs it with the local AI. The owner doesn't want to give Claude their history, but Claude may read the saved CSV.
 
 ## Commands
 
 ```
 npm install
-npm test                  # vitest, 125 tests
+npm test                  # vitest, 172 tests
 npm run typecheck
 npm run local             # build + serve on http://127.0.0.1:4173 with the local-AI proxy (start.bat does this)
 npm run sample            # fake Takeout/Spotify zips for "Alex" and "Sam" in samples/

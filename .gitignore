@@ -11,3 +11,5 @@ Takeout/
 takeout-*.zip
 my_spotify_data*.zip
 Spotify*/
+conversations*.json
+chat.html

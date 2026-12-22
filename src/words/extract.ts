@@ -1,5 +1,5 @@
 /**
- * Finds English-learning lookups in a Google history: "ubiquitous meaning",
+ * Finds English-learning lookups in a Google history (ChatGPT chats are read by chat.ts): "ubiquitous meaning",
  * "что значит leverage", "как будет одолжить по английски", dictionary pages,
  * short Google Translate requests. Everything else is only counted.
  *
@@ -18,7 +18,10 @@ export type LookupType =
   | "word choice"
   | "grammar"
   | "dictionary page"
-  | "single word";
+  | "single word"
+  | "usage"
+  /** A text of their own that they asked ChatGPT to correct. */
+  | "my writing";
 
 export interface Found {
   term: string;
@@ -30,7 +33,7 @@ export interface Lookup {
   /** What was typed, or the dictionary page that was opened. */
   text: string;
   time?: number;
-  source: "search" | "youtube" | "dictionary" | "translate";
+  source: "search" | "youtube" | "dictionary" | "translate" | "chatgpt";
   type: LookupType;
 }
 
@@ -101,7 +104,7 @@ const WEAK_PATTERNS: [LookupType, RegExp][] = [
 
 /** Names of tools and languages left over from "google translate", "urban dictionary", "translate english to russian". */
 const NOT_A_WORD =
-  /^(?:it|this|that|these|he|she|they|you|the|a|what|high|(?:(?:google|online|free|urban|oxford|cambridge|collins|longman|macmillan|merriam|webster|english|russian|ukrainian|en|ru|uk|ua|to|from|-)\s*)+)$/i;
+  /^(?:it|this|that|these|he|she|they|you|the|a|what|high|life|(?:(?:google|online|free|urban|oxford|cambridge|collins|longman|macmillan|merriam|webster|english|russian|ukrainian|en|ru|uk|ua|to|from|-)\s*)+)$/i;
 
 const WORD_CHOICE = [
   /^(?:what(?:'s| is) the )?difference between (.+? (?:and|or|vs\.?) .+)$/i,
@@ -120,7 +123,7 @@ const GRAMMAR = new RegExp(
   "i",
 );
 
-function tidy(s: string): string {
+export function tidy(s: string): string {
   return s
     .replace(/[“”«»"„]/g, "")
     .replace(/\s+/g, " ")
@@ -260,6 +263,8 @@ const SAME_LOOKUP_MS = 10 * 60_000;
 export class WordCollector {
   /** Google and YouTube searches seen, and the time they span. */
   searches = 0;
+  /** Messages to ChatGPT seen. */
+  messages = 0;
   first?: number;
   last?: number;
   private readonly entries = new Map<string, WordEntry>();
@@ -274,10 +279,7 @@ export class WordCollector {
       if (this.seen.has(id)) return; // Chrome and My Activity both keep it
       this.seen.add(id);
       this.searches++;
-      if (event.time !== undefined) {
-        this.first = Math.min(this.first ?? event.time, event.time);
-        this.last = Math.max(this.last ?? event.time, event.time);
-      }
+      this.span(event.time);
       const found = findInQuery(event.text, this.isUncommonWord);
       if (found) this.record(found, { text: event.text, time: event.time, source: event.kind === "search" ? "search" : "youtube", type: found.type });
       return;
@@ -290,8 +292,20 @@ export class WordCollector {
     }
   }
 
-  private record(found: Found, lookup: Lookup): void {
-    const key = termKey(found.term);
+  sawMessage(time?: number): void {
+    this.messages++;
+    this.span(time);
+  }
+
+  private span(time?: number): void {
+    if (time === undefined) return;
+    this.first = Math.min(this.first ?? time, time);
+    this.last = Math.max(this.last ?? time, time);
+  }
+
+  record(found: Found, lookup: Lookup): void {
+    // Two texts are the same only if they start the same; a word goes by its own key.
+    const key = found.type === "my writing" ? `text ${found.term.slice(0, 200).toLowerCase()}` : termKey(found.term);
     const e = this.entries.get(key);
     if (!e) {
       this.entries.set(key, { key, term: found.term, type: found.type, sure: found.sure, lookups: [lookup] });

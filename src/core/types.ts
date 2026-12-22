@@ -85,7 +85,7 @@ export interface Profile {
 
 export interface SourceReport {
   path: string;
-  format: "activity-json" | "activity-html" | "chrome-json" | "subscriptions-csv" | "spotify-json";
+  format: "activity-json" | "activity-html" | "chrome-json" | "subscriptions-csv" | "spotify-json" | "chatgpt-json";
   events: number;
   /** Earliest and latest timestamp in the file (ms), when it has any. */
   first?: number;

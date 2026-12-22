@@ -14,6 +14,8 @@ export function isCandidatePath(path: string): boolean {
   if (MEDIA_SIDECAR.test(lower)) return false;
   if (lower.includes("supplemental-metadata") || lower.endsWith("metadata.json")) return false;
   if (lower.endsWith("archive_browser.html")) return false;
+  // ChatGPT exports repeat every conversation in chat.html; conversations.json is the one to read.
+  if (/(^|\/)(chat\.html|shared_conversations\.json)$/.test(lower)) return false;
   return true;
 }
 
@@ -38,6 +40,8 @@ export class FileTextSink {
     private readonly emit: (e: HistoryEvent) => void,
     /** Sees every activity or Chrome record as it was exported, before it is classified. */
     private readonly onRaw?: (raw: RawActivity) => void,
+    /** Sees every conversation of a ChatGPT export. Without it, those files are skipped. */
+    private readonly onChat?: (conversation: unknown) => void,
   ) {}
 
   get recognised(): Format | null | undefined {
@@ -78,7 +82,9 @@ export class FileTextSink {
     const head = this.head.replace(/^﻿/, "").trimStart();
     const lower = this.path.toLowerCase();
     if (lower.endsWith(".json")) {
-      if (head.startsWith("[") && looksLikeSpotify(head)) {
+      if (/(^|\/)conversations[^/]*\.json$/.test(lower) || (head.startsWith("[") && /"mapping"\s*:\s*\{/.test(head))) {
+        this.format = this.onChat && head.startsWith("[") ? "chatgpt-json" : null;
+      } else if (head.startsWith("[") && looksLikeSpotify(head)) {
         this.format = "spotify-json";
       } else if (head.startsWith("[") && (/"(header|title|titleUrl|time)"\s*:/.test(head) || (complete && /^\[\s*\]/.test(head)))) {
         this.format = "activity-json";
@@ -96,6 +102,7 @@ export class FileTextSink {
       this.format = null;
     }
     if (this.format === "activity-json") this.json = new JsonObjectSplitter(1, (t) => this.activityJson(t));
+    if (this.format === "chatgpt-json") this.json = new JsonObjectSplitter(1, (t) => this.chatJson(t));
     if (this.format === "chrome-json") this.json = new JsonObjectSplitter(2, (t) => this.chromeJson(t));
     if (this.format === "spotify-json") this.json = new JsonObjectSplitter(1, (t) => this.spotifyJson(t));
     if (this.format === "activity-html") this.html = new HtmlActivitySplitter((r) => this.activity(r));
@@ -159,6 +166,14 @@ export class FileTextSink {
     // Chrome history repeats Google searches that My Activity already has; keep sites only.
     const e = classify(visit);
     if (e?.kind === "visit") this.out(e);
+  }
+
+  private chatJson(text: string): void {
+    try {
+      this.onChat?.(JSON.parse(text));
+    } catch {
+      /* skip a malformed conversation */
+    }
   }
 
   private spotifyJson(text: string): void {

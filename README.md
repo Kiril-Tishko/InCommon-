@@ -105,6 +105,8 @@ Records are classified by URL rather than by their localised titles, so exports 
 
 ## English words finder
 
-A separate small page that finds the English words and phrases you looked up in your Google history ("ubiquitous meaning", "leverage перевод", dictionary pages). Double-click **EnglishWords.html**, choose your Takeout zip, untick anything you don't want, and save `english-words.csv`. Your history stays on your computer, and other searches are neither shown nor saved.
+A separate small page that finds the English words and phrases you looked up in your Google history ("ubiquitous meaning", "leverage перевод", dictionary pages) or asked ChatGPT about. Double-click **EnglishWords.html**, choose your Takeout zip or ChatGPT export zip, untick anything you don't want, and save the list as a CSV file. Your history stays on your computer, and anything else is neither shown nor saved.
+
+To get the ChatGPT zip: in ChatGPT, open Settings, Data controls, Export data. The page reads only the messages you wrote, not ChatGPT's answers. Texts you asked it to correct are listed separately and start unticked, because they may be private.
 
 Searches it can't place go to a "Not sure" list. To let the AI on your PC sort that list, start the page with **english-words.bat** instead (needs Node.js and Ollama or LM Studio).

@@ -4,12 +4,14 @@ import { FileTextSink } from "../core/parse/router";
 import { readTakeout } from "../core/takeout";
 import { saveFile } from "../ui/files";
 import { sortWithAi } from "./aiSort";
+import { addConversation, type Conversation } from "./chat";
 import { toCsv, WordCollector, type WordEntry } from "./extract";
 import { isUncommonWord } from "./wordlist";
 
 interface Result {
   entries: WordEntry[];
   searches: number;
+  messages: number;
   first?: number;
   last?: number;
 }
@@ -34,17 +36,17 @@ export function WordsApp() {
     setProgress({ step: "Opening the file", fraction: 0 });
     try {
       const words = new WordCollector(isUncommonWord);
-      await readTakeout(files, (path) => new FileTextSink(path, () => {}, (raw) => words.add(raw)), {
+      await readTakeout(files, (path) => new FileTextSink(path, () => {}, (raw) => words.add(raw), (chat) => addConversation(words, chat as Conversation, isUncommonWord)), {
         onProgress: (p) => setProgress({ step: p.step, fraction: p.fraction }),
       });
-      if (!words.searches && !words.finish().length) {
+      if (!words.searches && !words.messages && !words.finish().length) {
         setProblem(
-          "No Google searches in this file. Choose the zip whose name starts with “takeout”. If Google gave you several zips, choose all of them.",
+          "No Google searches or ChatGPT chats in this file. Choose the zip that Google or ChatGPT gave you, without unzipping it. If there are several zips, choose all of them.",
         );
         return;
       }
       const entries = words.finish();
-      setResult({ entries, searches: words.searches, first: words.first, last: words.last });
+      setResult({ entries, searches: words.searches, messages: words.messages, first: words.first, last: words.last });
       setPicked(new Set(entries.filter((e) => e.sure).map((e) => e.key)));
     } catch (err) {
       setProblem(err instanceof Error ? err.message : String(err));
@@ -72,12 +74,14 @@ export function WordsApp() {
   };
 
   const sure = useMemo(() => result?.entries.filter((e) => e.sure) ?? [], [result]);
-  const unsure = useMemo(() => result?.entries.filter((e) => !e.sure) ?? [], [result]);
+  const unsure = useMemo(() => result?.entries.filter((e) => !e.sure && e.type !== "my writing") ?? [], [result]);
+  const writing = useMemo(() => result?.entries.filter((e) => e.type === "my writing") ?? [], [result]);
+  const fileName = result?.messages ? (result.searches ? "english-words-all.csv" : "english-words-chatgpt.csv") : "english-words.csv";
 
   async function save() {
     if (!result) return;
     const chosen = result.entries.filter((e) => picked.has(e.key));
-    const outcome = await saveFile("english-words.csv", new Blob([toCsv(chosen)], { type: "text/csv;charset=utf-8" }));
+    const outcome = await saveFile(fileName, new Blob([toCsv(chosen)], { type: "text/csv;charset=utf-8" }));
     if (outcome === "saved") setSaved(chosen.length);
   }
 
@@ -86,8 +90,8 @@ export function WordsApp() {
       <header className="stack-sm">
         <h1>English words finder</h1>
         <p className="prose">
-          Finds the English words and phrases you looked up in your Google history. Your history is read on this computer and
-          isn't sent anywhere. Only the words you tick go into the file you save.
+          Finds the English words and phrases you looked up in Google or asked ChatGPT about. Everything is read on this computer
+          and isn't sent anywhere. Only what you tick goes into the file you save.
         </p>
       </header>
 
@@ -101,7 +105,7 @@ export function WordsApp() {
           onDragLeave={() => setOver(false)}
           onDrop={drop}
         >
-          <p>{result ? "Read a different file:" : "Drop your Google Takeout zip here, or choose it. You don't need to unzip it."}</p>
+          <p>{result ? "Read a different file:" : "Drop your Google Takeout or ChatGPT export zip here, or choose it. You don't need to unzip it."}</p>
           <label>
             <input
               type="file"
@@ -132,10 +136,16 @@ export function WordsApp() {
       {result && (
         <>
           <p className="prose">
-            Read {plural(result.searches, "search", "searches")}
+            Read{" "}
+            {[
+              result.searches > 0 && plural(result.searches, "search", "searches"),
+              result.messages > 0 && `${plural(result.messages, "message")} you sent to ChatGPT`,
+            ]
+              .filter(Boolean)
+              .join(" and ") || "0 searches"}
             {result.first !== undefined && result.last !== undefined && ` from ${day(result.first)} to ${day(result.last)}`}. Found{" "}
-            <b>{plural(sure.length, "English word or phrase", "English words and phrases")}</b>. Searches about anything else aren't
-            shown or saved.
+            <b>{plural(sure.length, "English word or phrase", "English words and phrases")}</b>. Anything about other
+            things isn't shown or saved.
           </p>
           <Pile
             title="English lookups"
@@ -155,14 +165,23 @@ export function WordsApp() {
               <AiSort entries={unsure} onKeep={(keys) => setTicks(keys, true)} />
             </Pile>
           )}
+          {writing.length > 0 && (
+            <Pile
+              title="Texts you asked ChatGPT to correct"
+              note="These show the mistakes you really make, but some may be private messages. Tick only the ones you're happy to share."
+              entries={writing}
+              picked={picked}
+              onTick={setTicks}
+            />
+          )}
           <div className="save-bar">
             <button className="btn" disabled={picked.size === 0} onClick={() => void save()}>
-              Save {plural(picked.size, "word")}
+              Save {plural(picked.size, "item")}
             </button>
             <p className="small muted" role="status">
               {saved !== undefined
-                ? "Saved as english-words.csv, usually in Downloads. Open it to check it, then attach it in the chat with Claude."
-                : "The file holds each ticked word, what you typed, and the date and time."}
+                ? `Saved as ${fileName}, usually in Downloads. Open it to check it, then attach it in the chat with Claude.`
+                : "The file holds each ticked item, the sentence you typed, and the date and time."}
             </p>
           </div>
         </>
