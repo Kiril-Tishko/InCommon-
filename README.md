@@ -102,3 +102,9 @@ Records are classified by URL rather than by their localised titles, so exports 
 - **Timeline.** A year-by-year view of when your interests overlapped.
 - **Group mode.** Three or more friends, each pair compared.
 - **Hosting.** `npm run build` output can be served from GitHub Pages or any static host; a workflow for that is easy to add. Local AI then needs Ollama's `OLLAMA_ORIGINS` to allow that site.
+
+## English words finder
+
+A separate small page that finds the English words and phrases you looked up in your Google history ("ubiquitous meaning", "leverage перевод", dictionary pages). Double-click **EnglishWords.html**, choose your Takeout zip, untick anything you don't want, and save `english-words.csv`. Your history stays on your computer, and other searches are neither shown nor saved.
+
+Searches it can't place go to a "Not sure" list. To let the AI on your PC sort that list, start the page with **english-words.bat** instead (needs Node.js and Ollama or LM Studio).

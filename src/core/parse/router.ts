@@ -36,6 +36,8 @@ export class FileTextSink {
   constructor(
     private readonly path: string,
     private readonly emit: (e: HistoryEvent) => void,
+    /** Sees every activity or Chrome record as it was exported, before it is classified. */
+    private readonly onRaw?: (raw: RawActivity) => void,
   ) {}
 
   get recognised(): Format | null | undefined {
@@ -130,6 +132,7 @@ export class FileTextSink {
   }
 
   private activity(raw: RawActivity): void {
+    this.onRaw?.(raw);
     this.out(classify(raw));
   }
 
@@ -151,8 +154,10 @@ export class FileTextSink {
       return;
     }
     if (!raw.url || !/^https?:\/\//i.test(raw.url)) return;
+    const visit: RawActivity = { title: raw.title, titleUrl: raw.url, time: raw.time_usec ? raw.time_usec / 1000 : undefined };
+    this.onRaw?.(visit);
     // Chrome history repeats Google searches that My Activity already has; keep sites only.
-    const e = classify({ title: raw.title, titleUrl: raw.url, time: raw.time_usec ? raw.time_usec / 1000 : undefined });
+    const e = classify(visit);
     if (e?.kind === "visit") this.out(e);
   }
 

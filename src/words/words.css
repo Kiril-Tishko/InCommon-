@@ -1,0 +1,91 @@
+.words {
+  max-width: 760px;
+  padding-top: 2.5rem;
+  gap: 1.75rem;
+}
+.words h1 {
+  font-size: clamp(1.9rem, 6vw, var(--step-4));
+}
+.pick {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 1.5rem;
+  border: 2px dashed var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.pick.over {
+  border-color: var(--you);
+  background: var(--you-soft);
+}
+.pick input[type="file"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.pick input:focus-visible + .btn {
+  outline: 2.5px solid var(--focus);
+  outline-offset: 2px;
+}
+.words progress {
+  width: 100%;
+  accent-color: var(--both);
+}
+.pile-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.word-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  max-height: 26rem;
+  overflow-y: auto;
+}
+.word-list li + li {
+  border-top: 1px solid var(--line);
+}
+.word-list label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0 0.75rem;
+  align-items: center;
+  padding: 0.55rem 0.9rem;
+  cursor: pointer;
+}
+.word-list input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--both);
+}
+.word-list .term {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.word-list .typed {
+  grid-column: 2 / -1;
+  overflow-wrap: anywhere;
+}
+.save-bar {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  padding-block: 1rem;
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
+.words .problem {
+  color: var(--danger);
+}

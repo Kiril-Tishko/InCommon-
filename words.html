@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- The browser itself refuses to let this page contact anything except the place it was opened from. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>English words finder</title>
+  </head>
+  <body>
+    <div id="root">
+      <div style="max-width: 40rem; margin: 3rem auto; padding: 0 16px; font: 16px/1.5 system-ui, sans-serif">
+        <h1 style="font-size: 1.6rem">This file is the source, not the tool</h1>
+        <p>Open <b>EnglishWords.html</b> in this same folder (double-click it).</p>
+      </div>
+    </div>
+    <script type="module" src="/src/words/main.tsx"></script>
+  </body>
+</html>

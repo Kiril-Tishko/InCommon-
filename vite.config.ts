@@ -26,12 +26,15 @@ const proxy = {
 
 // `npm run build` produces a normal static site (dist/) for any static host.
 // `npm run build:single` produces one self-contained HTML file (dist-single/index.html).
+// `npm run build:words` does the same for the English words finder (EnglishWords.html).
 export default defineConfig(({ mode }) => ({
   base: "./",
-  plugins: mode === "single" ? [react(), viteSingleFile()] : [react()],
+  plugins: mode === "single" || mode === "words" ? [react(), viteSingleFile()] : [react()],
   build: {
-    outDir: mode === "single" ? "dist-single" : "dist",
+    outDir: mode === "single" ? "dist-single" : mode === "words" ? "dist-words" : "dist",
     target: "es2022",
+    // A single-file build takes one page at a time; the local server offers both.
+    rolldownOptions: { input: mode === "single" ? ["index.html"] : mode === "words" ? ["words.html"] : ["index.html", "words.html"] },
   },
   worker: { format: "es" },
   server: { proxy },

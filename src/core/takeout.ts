@@ -1,7 +1,7 @@
 import { BlobReader, ZipReader, configure, type Entry, type FileEntry } from "@zip.js/zip.js";
 import { FileTextSink, isCandidatePath } from "./parse/router";
 import { ProfileBuilder } from "./profile";
-import type { Profile } from "./types";
+import type { Profile, SourceReport } from "./types";
 
 // We already run inside our own worker; don't let zip.js spawn more.
 configure({ useWebWorkers: false });
@@ -34,6 +34,7 @@ async function pump(
 ): Promise<void> {
   const decoder = new TextDecoder("utf-8");
   const reader = stream.getReader();
+  let sinceBreak = 0;
   try {
     for (;;) {
       if (signal?.aborted) throw new Aborted();
@@ -41,6 +42,11 @@ async function pump(
       if (done) break;
       onBytes(value.byteLength);
       sink.push(decoder.decode(value, { stream: true }));
+      // Let the page repaint now and then when this runs outside a worker.
+      if ((sinceBreak += value.byteLength) > 1 << 22) {
+        sinceBreak = 0;
+        await new Promise((r) => setTimeout(r));
+      }
       if (sink.ignored) {
         await reader.cancel().catch(() => {});
         return;
@@ -68,10 +74,33 @@ function entryStream(entry: FileEntry): ReadableStream<Uint8Array> {
  */
 export async function importTakeout(files: File[], opts: ImportOptions = {}): Promise<Profile> {
   const builder = new ProfileBuilder();
+  await readTakeout(files, (path) => new FileTextSink(path, (ev) => builder.add(ev)), {
+    ...opts,
+    onFile: (rep) => builder.sources.push(rep),
+  });
+  return builder.finish();
+}
+
+export interface ReadOptions extends ImportOptions {
+  /** Called after each recognised file that held at least one event. */
+  onFile?: (report: SourceReport) => void;
+}
+
+/** Stream every history file in the given zips (or loose files) through a sink made by `makeSink`. */
+export async function readTakeout(files: File[], makeSink: (path: string) => FileTextSink, opts: ReadOptions = {}): Promise<void> {
+  let finishedEvents = 0;
+  let current: FileTextSink | undefined;
+  const events = () => finishedEvents + (current?.events ?? 0);
+  const close = (sink: FileTextSink) => {
+    finishedEvents += sink.events;
+    current = undefined;
+    const rep = sink.report();
+    if (rep) opts.onFile?.(rep);
+  };
   const totalBytes = files.reduce((s, f) => s + f.size, 0) || 1;
   let doneBytes = 0;
   const report = (step: string, extra = 0) =>
-    opts.onProgress?.({ step, fraction: Math.min(1, (doneBytes + extra) / totalBytes), events: builder.eventCount });
+    opts.onProgress?.({ step, fraction: Math.min(1, (doneBytes + extra) / totalBytes), events: events() });
 
   for (const file of files) {
     if (opts.signal?.aborted) throw new Aborted();
@@ -88,7 +117,7 @@ export async function importTakeout(files: File[], opts: ImportOptions = {}): Pr
       const candidateBytes = candidates.reduce((s, e) => s + (e.compressedSize || 0), 0) || 1;
       let zipDone = 0;
       for (const entry of candidates) {
-        const sink = new FileTextSink(entry.filename, (ev) => builder.add(ev));
+        const sink = (current = makeSink(entry.filename));
         const ratio = (entry.compressedSize || 0) / Math.max(1, entry.uncompressedSize || 1);
         let read = 0;
         report(shortName(entry.filename), (zipDone / candidateBytes) * file.size);
@@ -108,12 +137,11 @@ export async function importTakeout(files: File[], opts: ImportOptions = {}): Pr
           console.warn("Skipped", entry.filename, err);
         }
         zipDone += entry.compressedSize || 0;
-        const rep = sink.report();
-        if (rep) builder.sources.push(rep);
+        close(sink);
       }
       await zip.close();
     } else if (isCandidatePath(file.name)) {
-      const sink = new FileTextSink(file.name, (ev) => builder.add(ev));
+      const sink = (current = makeSink(file.name));
       let read = 0;
       report(file.name);
       await pump(
@@ -125,15 +153,13 @@ export async function importTakeout(files: File[], opts: ImportOptions = {}): Pr
         },
         opts.signal,
       );
-      const rep = sink.report();
-      if (rep) builder.sources.push(rep);
+      close(sink);
     }
     doneBytes += file.size;
     report("Finishing up");
   }
 
   report("Grouping everything");
-  return builder.finish();
 }
 
 function shortName(path: string): string {
